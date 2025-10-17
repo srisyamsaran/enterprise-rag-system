@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  # Streamlit Application
+  app:
+    build: .
+    container_name: rag-system
+    ports:
+      - "8501:8501"
+    environment:
+      # OpenAI Configuration
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - EMBEDDING_MODEL=text-embedding-ada-002
+      - LLM_MODEL=gpt-4-turbo-preview
+      - TEMPERATURE=0.7
+      
+      # MongoDB Configuration
+      - MONGO_URI=mongodb://mongodb:27017/
+      
+      # PostgreSQL Configuration
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=ragdb
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+    depends_on:
+      - mongodb
+      - postgres
+    volumes:
+      - ./data:/app/data
+      - ./chroma_db:/app/chroma_db
+    networks:
+      - rag-network
+    restart: unless-stopped
+
+  # MongoDB
+  mongodb:
+    image: mongo:7.0
+    container_name: rag-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - rag-network
+    restart: unless-stopped
+
+  # PostgreSQL
+  postgres:
+    image: postgres:16
+    container_name: rag-postgres
+    environment:
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=ragdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./data/sample_data.sql:/docker-entrypoint-initdb.d/sample_data.sql
+    networks:
+      - rag-network
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
+  postgres_data:
+
+networks:
+  rag-network:
+    driver: bridge
